@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sender Receiver Game</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+      :root {
+        --ink: #13202e;
+        --muted: #64717c;
+        --line: #dde3e8;
+        --paper: #f7f9fb;
+        --navy: #102a43;
+        --navy-soft: #1f3f5b;
+        --honey: #d99a24;
+        --soft: #edf2f6;
+        --white: #ffffff;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Arial, Helvetica, sans-serif;
+      }
+
+      main {
+        margin: 0 auto;
+        max-width: 1120px;
+      }
+
+      section { padding: 22px; }
+
+      .top,
+      .setup,
+      .panel,
+      .modal-card {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+
+      .top {
+        margin: 18px 18px 0;
+        overflow: hidden;
+        padding: 0;
+      }
+
+      .hero-grid {
+        align-items: center;
+        display: grid;
+        gap: 24px;
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+        padding: 28px;
+      }
+
+      .hero-art {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        display: block;
+        width: 100%;
+      }
+
+      h1 {
+        font-size: clamp(2.35rem, 6vw, 4.8rem);
+        line-height: 1;
+        margin: 0 0 16px;
+      }
+
+      h2, p { margin-top: 0; }
+
+      p {
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+
+      button,
+      select,
+      input[type="text"] {
+        border-radius: 8px;
+      }
+
+      button {
+        background: var(--navy);
+        border: 0;
+        color: var(--white);
+        cursor: pointer;
+        font-weight: 700;
+        min-height: 44px;
+        padding: 0 18px;
+      }
+
+      button:hover:not(:disabled) { background: var(--honey); }
+      button:disabled { background: #98a5ad; cursor: not-allowed; }
+
+      select,
+      input[type="text"],
+      input[type="range"] {
+        width: 100%;
+      }
+
+      select,
+      input[type="text"] {
+        background: var(--white);
+        border: 1px solid var(--line);
+        min-height: 44px;
+        padding: 0 12px;
+      }
+
+      input[type="range"] { accent-color: var(--honey); }
+
+      label {
+        color: var(--muted);
+        display: block;
+        font-size: 0.9rem;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+
+      .role {
+        color: var(--honey);
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0;
+        margin-bottom: 12px;
+        text-transform: uppercase;
+      }
+
+      .payoff-strip {
+        border-top: 1px solid var(--line);
+        padding: 24px 28px 28px;
+      }
+
+      .formula-list,
+      .status-grid,
+      .final-grid {
+        display: grid;
+        gap: 14px;
+      }
+
+      .formula-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin: 18px 0 0;
+      }
+
+      .formula-list div {
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        border-top: 4px solid var(--honey);
+        padding: 14px;
+      }
+
+      .formula-list dt {
+        color: var(--navy);
+        font-size: 0.84rem;
+        font-weight: 700;
+      }
+
+      .formula-list dd {
+        font-size: 1.25rem;
+        font-weight: 800;
+        margin: 5px 0 0;
+      }
+
+      .formula-list p { margin: 6px 0 0; }
+
+      .setup {
+        align-items: end;
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        margin: 18px;
+      }
+
+      .setup.player-view { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+      .status-grid { grid-template-columns: repeat(3, 1fr); }
+
+      .stat {
+        background: var(--navy);
+        border-radius: 8px;
+        color: var(--white);
+        min-height: 92px;
+        padding: 18px;
+      }
+
+      .stat:nth-child(2) {
+        background: var(--honey);
+        color: var(--ink);
+      }
+
+      .stat:nth-child(3) { background: var(--navy-soft); }
+      .stat span { display: block; opacity: 0.78; }
+      .stat strong { display: block; font-size: 1.8rem; margin-top: 8px; }
+
+      .panel {
+        box-shadow: 0 12px 30px rgba(21, 32, 39, 0.06);
+        padding: 22px;
+      }
+
+      .action {
+        display: grid;
+        gap: 16px;
+      }
+
+      .readout,
+      .final-grid {
+        align-items: stretch;
+      }
+
+      .readout {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .readout strong { font-size: 2.2rem; }
+
+      .final-grid {
+        display: none;
+        grid-template-columns: repeat(2, 1fr);
+        margin: 18px 0;
+      }
+
+      .final-grid.active { display: grid; }
+
+      .final-card {
+        background: var(--navy);
+        border-radius: 8px;
+        color: var(--white);
+        padding: 22px;
+      }
+
+      .final-card:nth-child(2) {
+        background: var(--honey);
+        color: var(--ink);
+      }
+
+      .final-card span { display: block; opacity: 0.8; }
+      .final-card strong { display: block; font-size: 2.8rem; margin-top: 8px; }
+
+      .host-only { display: none; }
+      .host-only.active { display: block; }
+
+      .game-result {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        margin-top: 14px;
+        overflow: hidden;
+      }
+
+      .game-result summary {
+        background: var(--soft);
+        cursor: pointer;
+        font-weight: 800;
+        padding: 14px;
+      }
+
+      .result-body { padding: 14px; }
+
+      .table-wrap {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow-x: auto;
+      }
+
+      table {
+        border-collapse: collapse;
+        min-width: 760px;
+        width: 100%;
+      }
+
+      th, td {
+        border-bottom: 1px solid var(--line);
+        padding: 12px;
+        text-align: left;
+      }
+
+      th {
+        background: var(--soft);
+        color: var(--muted);
+        font-size: 0.82rem;
+        text-transform: uppercase;
+      }
+
+      .modal-screen {
+        align-items: center;
+        background: rgba(16, 42, 67, 0.68);
+        display: none;
+        inset: 0;
+        justify-content: center;
+        padding: 20px;
+        position: fixed;
+        z-index: 10;
+      }
+
+      .modal-screen.active { display: flex; }
+
+      .modal-card {
+        max-width: 680px;
+        padding: 26px;
+      }
+
+      .modal-card ul {
+        color: var(--muted);
+        line-height: 1.5;
+        margin: 0 0 22px;
+        padding-left: 20px;
+      }
+
+      .hidden { display: none; }
+
+      @media (max-width: 760px) {
+        .top, .setup { margin: 10px; }
+        .hero-grid,
+        .setup,
+        .setup.player-view,
+        .status-grid,
+        .formula-list,
+        .final-grid {
+          grid-template-columns: 1fr;
+        }
+        .hero-grid { padding: 20px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="modal-screen" id="intro-modal" aria-label="Role instructions">
+        <div class="modal-card">
+          <p class="role" id="intro-role">Instructions</p>
+          <h2 id="intro-title">Before your first turn</h2>
+          <div id="intro-text"></div>
+          <button id="intro-continue">I understand</button>
+        </div>
+      </section>
+
+      <section class="top">
+        <div class="hero-grid">
+          <div>
+            <p class="role">Room-based version</p>
+            <h1>Sender Receiver Game</h1>
+            <p>Enter a room code, add your name, and join as Host, Sender, or Receiver. Each room runs independently, so many groups can play at the same time.</p>
+          </div>
+          <svg class="hero-art" viewBox="0 0 420 280" role="img" aria-label="Flow from sender to project fund to receiver">
+            <rect x="24" y="38" width="108" height="172" rx="8" fill="#edf2f6" stroke="#102a43" stroke-width="3"></rect>
+            <rect x="288" y="38" width="108" height="172" rx="8" fill="#fff4dc" stroke="#102a43" stroke-width="3"></rect>
+            <circle cx="78" cy="86" r="26" fill="#1f3f5b"></circle>
+            <circle cx="342" cy="86" r="26" fill="#d99a24"></circle>
+            <path d="M48 160c9-29 51-29 60 0v24H48z" fill="#102a43"></path>
+            <path d="M312 160c9-29 51-29 60 0v24h-60z" fill="#b98018"></path>
+            <path d="M150 92h102" stroke="#102a43" stroke-width="7" stroke-linecap="round"></path>
+            <path d="M242 72l32 20-32 20z" fill="#102a43"></path>
+            <path d="M270 174H168" stroke="#d99a24" stroke-width="7" stroke-linecap="round"></path>
+            <path d="M178 154l-32 20 32 20z" fill="#d99a24"></path>
+            <circle cx="198" cy="102" r="15" fill="#d99a24" stroke="#8a5a11" stroke-width="2"></circle>
+            <circle cx="226" cy="102" r="15" fill="#d99a24" stroke="#8a5a11" stroke-width="2"></circle>
+            <circle cx="212" cy="78" r="15" fill="#d99a24" stroke="#8a5a11" stroke-width="2"></circle>
+            <rect x="168" y="126" width="86" height="36" rx="8" fill="#ffffff" stroke="#d7dee1"></rect>
+            <text x="211" y="150" text-anchor="middle" fill="#102a43" font-size="19" font-weight="800">y = 3x</text>
+            <text x="78" y="238" text-anchor="middle" fill="#102a43" font-size="18" font-weight="800">Sender</text>
+            <text x="342" y="238" text-anchor="middle" fill="#102a43" font-size="18" font-weight="800">Receiver</text>
+          </svg>
+        </div>
+        <div class="payoff-strip">
+          <h2>Payoff Rules</h2>
+          <p>Current treatment: <strong id="mode-label">with threshold rule</strong>. These rules apply every round.</p>
+          <dl class="formula-list">
+            <div>
+              <dt>1. Sender chooses x</dt>
+              <dd>x = amount sent</dd>
+              <p>The Sender privately chooses any whole number from 1 up to their current budget.</p>
+            </div>
+            <div>
+              <dt>2. Project becomes y</dt>
+              <dd>y = 3x</dd>
+              <p>The Receiver sees this project fund and chooses how much to return.</p>
+            </div>
+            <div>
+              <dt>3. Sender payoff</dt>
+              <dd>E - x + r</dd>
+              <p>E is the Sender's current budget, and r is the amount returned.</p>
+            </div>
+            <div>
+              <dt>4. Receiver payoff</dt>
+              <dd>y - r - t</dd>
+              <p id="tax-rule">Threshold tax: t = 0.50 max(0, y - r - 0.50y).</p>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="setup">
+        <div>
+          <label for="room">Room code</label>
+          <input id="room" type="text" maxlength="24" placeholder="Example: CLASS1">
+        </div>
+        <div>
+          <label for="username">Your name</label>
+          <input id="username" type="text" maxlength="32" placeholder="Enter name">
+        </div>
+        <div>
+          <label for="role">This device is</label>
+          <select id="role">
+            <option value="">Choose role</option>
+            <option value="host">Host</option>
+            <option value="sender">Sender</option>
+            <option value="receiver">Receiver</option>
+          </select>
+        </div>
+        <div id="mode-wrap">
+          <label for="mode">Game mode</label>
+          <select id="mode">
+            <option value="threshold">With threshold rule</option>
+            <option value="standard">Without threshold</option>
+          </select>
+        </div>
+        <button id="start">Start new game</button>
+        <button id="main-menu">Send everyone to main menu</button>
+      </section>
+
+      <section>
+        <div class="status-grid">
+          <div class="stat">
+            <span>Room</span>
+            <strong id="game-label">MAIN</strong>
+          </div>
+          <div class="stat">
+            <span>Your information</span>
+            <strong id="private-info">Waiting</strong>
+          </div>
+          <div class="stat">
+            <span>Status</span>
+            <strong id="phase-label">Loading</strong>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="panel">
+          <p class="role" id="action-role">Private action</p>
+          <h2 id="action-title">Waiting for game state</h2>
+          <p id="action-text">Choose a room, enter a name, then select a role.</p>
+          <div class="action hidden" id="action-box">
+            <label for="amount" id="amount-label">Amount</label>
+            <input id="amount" type="range" min="0" max="100" value="0" step="1">
+            <div class="readout">
+              <strong id="amount-value">0</strong>
+              <span id="amount-note">Ready</span>
+            </div>
+            <button id="submit-action">Submit</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="panel">
+          <h2>Final totals</h2>
+          <p id="final-text">Totals and round history appear only when the game ends.</p>
+          <div class="final-grid" id="final-grid">
+            <div class="final-card">
+              <span>Sender final payoff</span>
+              <strong id="sender-final">0</strong>
+            </div>
+            <div class="final-card">
+              <span>Receiver final payoff</span>
+              <strong id="receiver-final">0</strong>
+            </div>
+          </div>
+          <div class="table-wrap hidden" id="history-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Round</th>
+                  <th>Budget</th>
+                  <th>Invested</th>
+                  <th>Project</th>
+                  <th>Returned</th>
+                  <th>Tax</th>
+                  <th>Sender</th>
+                  <th>Receiver</th>
+                </tr>
+              </thead>
+              <tbody id="history"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="host-only" id="previous-games-section">
+        <div class="panel">
+          <h2>Previous Games</h2>
+          <p id="previous-games-note">Completed games will appear here for the Host.</p>
+          <div id="previous-games"></div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const SUPABASE_URL = "https://njnzimuzahtvknecrriy.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_9KvYNjkRwCzuFfg0F6VqIw_egFDIIFm";
+      const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+      const INITIAL_BUDGET = 100;
+      const TAX_RATE = 0.5;
+      const THRESHOLD_SHARE = 0.5;
+
+      const els = {
+        introModal: document.querySelector("#intro-modal"),
+        introRole: document.querySelector("#intro-role"),
+        introTitle: document.querySelector("#intro-title"),
+        introText: document.querySelector("#intro-text"),
+        introContinue: document.querySelector("#intro-continue"),
+        room: document.querySelector("#room"),
+        username: document.querySelector("#username"),
+        role: document.querySelector("#role"),
+        mode: document.querySelector("#mode"),
+        modeWrap: document.querySelector("#mode-wrap"),
+        modeLabel: document.querySelector("#mode-label"),
+        taxRule: document.querySelector("#tax-rule"),
+        start: document.querySelector("#start"),
+        mainMenu: document.querySelector("#main-menu"),
+        setup: document.querySelector(".setup"),
+        gameLabel: document.querySelector("#game-label"),
+        privateInfo: document.querySelector("#private-info"),
+        phaseLabel: document.querySelector("#phase-label"),
+        actionRole: document.querySelector("#action-role"),
+        actionTitle: document.querySelector("#action-title"),
+        actionText: document.querySelector("#action-text"),
+        actionBox: document.querySelector("#action-box"),
+        amount: document.querySelector("#amount"),
+        amountLabel: document.querySelector("#amount-label"),
+        amountValue: document.querySelector("#amount-value"),
+        amountNote: document.querySelector("#amount-note"),
+        submitAction: document.querySelector("#submit-action"),
+        finalText: document.querySelector("#final-text"),
+        finalGrid: document.querySelector("#final-grid"),
+        senderFinal: document.querySelector("#sender-final"),
+        receiverFinal: document.querySelector("#receiver-final"),
+        historyWrap: document.querySelector("#history-wrap"),
+        history: document.querySelector("#history"),
+        previousGamesSection: document.querySelector("#previous-games-section"),
+        previousGamesNote: document.querySelector("#previous-games-note"),
+        previousGames: document.querySelector("#previous-games")
+      };
+
+      let state = null;
+      let players = [];
+      let rounds = [];
+      let completedGames = [];
+      let pendingIntroRole = null;
+      let channel = null;
+      let refreshTimer = null;
+      let currentRoleAvailable = true;
+      const clientId = getClientId();
+
+      els.room.value = localStorage.getItem("sender_receiver_room") || "";
+      els.username.value = localStorage.getItem("sender_receiver_username") || "";
+
+      function getClientId() {
+        const existing = localStorage.getItem("sender_receiver_client_id");
+        if (existing) return existing;
+        const created = "client_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem("sender_receiver_client_id", created);
+        return created;
+      }
+
+      function roomCode() {
+        return (els.room.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24) || "MAIN");
+      }
+
+      function username() {
+        const role = els.role.value;
+        const fallback = role ? role.charAt(0).toUpperCase() + role.slice(1) : "Player";
+        return els.username.value.trim().slice(0, 32) || fallback;
+      }
+
+      function fmt(value) {
+        if (value === null || value === undefined) return "Private";
+        return Number.isInteger(Number(value)) ? String(Number(value)) : Number(value).toFixed(1);
+      }
+
+      function roleName(role) {
+        const player = players.find(function(item) { return item.role === role; });
+        return player ? player.username : role.charAt(0).toUpperCase() + role.slice(1);
+      }
+
+      async function ensureRoom() {
+        const id = roomCode();
+        const { data } = await db.from("rooms").select("*").eq("room_id", id).maybeSingle();
+        if (data) return data;
+        const { data: created, error } = await db
+          .from("rooms")
+          .insert({ room_id: id, phase: "menu", game_id: crypto.randomUUID() })
+          .select()
+          .single();
+        if (error) {
+          const { data: existing, error: selectError } = await db.from("rooms").select("*").eq("room_id", id).single();
+          if (selectError) throw error;
+          return existing;
+        }
+        return created;
+      }
+
+      async function claimRole() {
+        const role = els.role.value;
+        const room_id = roomCode();
+        if (!role) {
+          await db.from("players").delete().eq("room_id", room_id).eq("client_id", clientId);
+          return true;
+        }
+
+        const { data: existing } = await db
+          .from("players")
+          .select("*")
+          .eq("room_id", room_id)
+          .eq("role", role)
+          .maybeSingle();
+
+        if (existing && existing.client_id !== clientId) return false;
+
+        await db.from("players").delete().eq("room_id", room_id).eq("client_id", clientId).neq("role", role);
+        if (existing && existing.username === username()) return true;
+        const { error } = await db.from("players").upsert({
+          room_id,
+          role,
+          client_id: clientId,
+          username: username(),
+          updated_at: new Date().toISOString()
+        });
+        if (error) throw error;
+        return true;
+      }
+
+      async function loadRoom() {
+        try {
+          state = await ensureRoom();
+          currentRoleAvailable = await claimRole();
+
+          const room_id = roomCode();
+          const [playersResult, roundsResult, completedResult, stateResult] = await Promise.all([
+            db.from("players").select("*").eq("room_id", room_id),
+            db.from("rounds").select("*").eq("room_id", room_id).eq("game_id", state.game_id).order("round_number"),
+            db.from("completed_games").select("*").eq("room_id", room_id).order("game_number"),
+            db.from("rooms").select("*").eq("room_id", room_id).single()
+          ]);
+
+          if (stateResult.error) throw stateResult.error;
+          state = stateResult.data;
+          players = playersResult.data || [];
+          rounds = roundsResult.data || [];
+          completedGames = completedResult.data || [];
+          render();
+          subscribeRoom();
+        } catch (error) {
+          console.error(error);
+          els.phaseLabel.textContent = "Setup needed";
+          els.actionText.textContent = "Run supabase_schema.sql in Supabase SQL Editor, then refresh this page.";
+        }
+      }
+
+      function subscribeRoom() {
+        const name = "room-" + roomCode();
+        if (channel && channel.topic === "realtime:" + name) return;
+        if (channel) db.removeChannel(channel);
+        channel = db.channel(name)
+          .on("postgres_changes", { event: "*", schema: "public", table: "rooms", filter: "room_id=eq." + roomCode() }, loadRoom)
+          .on("postgres_changes", { event: "*", schema: "public", table: "players", filter: "room_id=eq." + roomCode() }, loadRoom)
+          .on("postgres_changes", { event: "*", schema: "public", table: "rounds", filter: "room_id=eq." + roomCode() }, loadRoom)
+          .on("postgres_changes", { event: "*", schema: "public", table: "completed_games", filter: "room_id=eq." + roomCode() }, loadRoom)
+          .subscribe();
+      }
+
+      function updateRoleOptions() {
+        Array.from(els.role.options).forEach(function(option) {
+          if (!option.value) {
+            option.disabled = false;
+            return;
+          }
+          const player = players.find(function(item) { return item.role === option.value; });
+          option.disabled = Boolean(player && player.client_id !== clientId);
+        });
+      }
+
+      function currentPlayerOwns(role) {
+        return players.some(function(item) {
+          return item.role === role && item.client_id === clientId;
+        });
+      }
+
+      function computePayoff(budget, investment, returned, mode) {
+        const project_value = investment * 3;
+        const retained = project_value - returned;
+        const excess = Math.max(0, retained - project_value * THRESHOLD_SHARE);
+        const tax = mode === "threshold" ? excess * TAX_RATE : 0;
+        return {
+          project_value,
+          retained,
+          tax,
+          sender_payoff: budget - investment + returned,
+          receiver_payoff: retained - tax
+        };
+      }
+
+      async function startGame() {
+        if (!currentPlayerOwns("host")) return alert("Only the Host can start the game.");
+        const newGameId = crypto.randomUUID();
+        const { error } = await db.from("rooms").update({
+          mode: els.mode.value,
+          phase: "sender",
+          game_id: newGameId,
+          round_number: 1,
+          total_rounds: 3 + Math.floor(Math.random() * 3),
+          budget: INITIAL_BUDGET,
+          investment: null,
+          project_value: null,
+          sender_total: 0,
+          receiver_total: 0,
+          archived: false,
+          updated_at: new Date().toISOString()
+        }).eq("room_id", roomCode());
+        if (error) alert(error.message);
+        localStorage.removeItem("intro_seen_" + newGameId + "_sender");
+        localStorage.removeItem("intro_seen_" + newGameId + "_receiver");
+        await loadRoom();
+      }
+
+      async function sendMainMenu() {
+        if (!currentPlayerOwns("host")) return alert("Only the Host can send everyone to the main menu.");
+        const room_id = roomCode();
+        await db.from("players").delete().eq("room_id", room_id);
+        const { error } = await db.from("rooms").update({
+          phase: "menu",
+          round_number: 1,
+          budget: INITIAL_BUDGET,
+          investment: null,
+          project_value: null,
+          sender_total: 0,
+          receiver_total: 0,
+          archived: false,
+          updated_at: new Date().toISOString()
+        }).eq("room_id", room_id);
+        if (error) alert(error.message);
+        els.role.value = "";
+        await loadRoom();
+      }
+
+      async function invest() {
+        if (!currentPlayerOwns("sender")) return alert("This device is not the Sender.");
+        if (state.phase !== "sender") return;
+        const amount = Math.min(Math.max(Number(els.amount.value), 1), Number(state.budget));
+        const { error } = await db.from("rooms").update({
+          investment: amount,
+          project_value: amount * 3,
+          phase: "receiver",
+          updated_at: new Date().toISOString()
+        }).eq("room_id", roomCode());
+        if (error) alert(error.message);
+      }
+
+      async function returnAmount() {
+        if (!currentPlayerOwns("receiver")) return alert("This device is not the Receiver.");
+        if (state.phase !== "receiver") return;
+        const returned = Math.min(Math.max(Number(els.amount.value), 0), Number(state.project_value));
+        const payoff = computePayoff(Number(state.budget), Number(state.investment), returned, state.mode);
+        const nextSenderTotal = Number(state.sender_total) + payoff.sender_payoff;
+        const nextReceiverTotal = Number(state.receiver_total) + payoff.receiver_payoff;
+        const nextRound = Number(state.round_number) + 1;
+        const complete = nextRound > Number(state.total_rounds);
+
+        const { error: roundError } = await db.from("rounds").insert({
+          room_id: roomCode(),
+          game_id: state.game_id,
+          round_number: state.round_number,
+          budget: state.budget,
+          investment: state.investment,
+          project_value: state.project_value,
+          returned,
+          retained: payoff.retained,
+          tax: payoff.tax,
+          sender_payoff: payoff.sender_payoff,
+          receiver_payoff: payoff.receiver_payoff
+        });
+        if (roundError) return alert(roundError.message);
+
+        const { error: roomError } = await db.from("rooms").update({
+          phase: complete ? "complete" : "sender",
+          round_number: nextRound,
+          budget: returned,
+          investment: null,
+          project_value: null,
+          sender_total: nextSenderTotal,
+          receiver_total: nextReceiverTotal,
+          archived: complete,
+          updated_at: new Date().toISOString()
+        }).eq("room_id", roomCode());
+        if (roomError) return alert(roomError.message);
+
+        if (complete) {
+          const { data: previous } = await db
+            .from("completed_games")
+            .select("id")
+            .eq("room_id", roomCode());
+          await db.from("completed_games").upsert({
+            room_id: roomCode(),
+            game_id: state.game_id,
+            game_number: (previous || []).length + 1,
+            mode: state.mode,
+            rounds_count: state.total_rounds,
+            host_name: roleName("host"),
+            sender_name: roleName("sender"),
+            receiver_name: roleName("receiver"),
+            sender_total: nextSenderTotal,
+            receiver_total: nextReceiverTotal
+          }, { onConflict: "room_id,game_id" });
+        }
+      }
+
+      function introKey(role) {
+        return "intro_seen_" + state.game_id + "_" + role;
+      }
+
+      function showIntro(role) {
+        pendingIntroRole = role;
+        els.introModal.classList.add("active");
+        if (role === "sender") {
+          els.introRole.textContent = "Sender instructions";
+          els.introTitle.textContent = "Before the Sender's first turn";
+          els.introText.innerHTML = "<ul><li>This is a finitely repeated trust game with a hidden ending after 3, 4, or 5 rounds.</li><li>You receive a private budget E and choose how much to send, x.</li><li>You may send any whole number from 1 up to your current budget.</li><li>The project value becomes y = 3x.</li><li>Your payoff each round is E - x + r, where r is what the Receiver returns.</li></ul>";
+        } else {
+          els.introRole.textContent = "Receiver instructions";
+          els.introTitle.textContent = "Before the Receiver's first turn";
+          els.introText.innerHTML = "<ul><li>You receive the project fund y created by the Sender's choice.</li><li>You choose the actual amount to return, r.</li><li>Your payoff is y - r - t.</li><li>With the threshold rule, t = 0.50 max(0, y - r - 0.50y). Without the threshold rule, t = 0.</li><li>The amount you return becomes the Sender's budget next turn.</li></ul>";
+        }
+      }
+
+      function setAction(max, label, note, min) {
+        const minimum = min === undefined ? 0 : min;
+        els.actionBox.classList.remove("hidden");
+        els.amount.min = String(minimum);
+        els.amount.max = String(max);
+        els.amount.value = String(Math.min(Math.max(Number(els.amount.value), minimum), max));
+        els.amountLabel.textContent = label;
+        els.amountValue.textContent = fmt(Number(els.amount.value));
+        els.amountNote.textContent = note;
+        els.submitAction.disabled = max < minimum;
+      }
+
+      function hideAction() {
+        els.actionBox.classList.add("hidden");
+      }
+
+      function renderRows(rows) {
+        return rows.map(function(row) {
+          return "<tr><td>" + row.round_number + "</td><td>" + fmt(row.budget) + "</td><td>" + fmt(row.investment) + "</td><td>" + fmt(row.project_value) + "</td><td>" + fmt(row.returned) + "</td><td>" + fmt(row.tax) + "</td><td>" + fmt(row.sender_payoff) + "</td><td>" + fmt(row.receiver_payoff) + "</td></tr>";
+        }).join("");
+      }
+
+      async function renderPreviousGames() {
+        const isHost = currentPlayerOwns("host");
+        els.previousGamesSection.classList.toggle("active", isHost);
+        if (!isHost) return;
+        if (completedGames.length === 0) {
+          els.previousGamesNote.textContent = "No completed games yet.";
+          els.previousGames.innerHTML = "";
+          return;
+        }
+        els.previousGamesNote.textContent = "Full final results from every completed game in this room.";
+        const blocks = [];
+        for (const game of completedGames) {
+          const { data: gameRounds } = await db
+            .from("rounds")
+            .select("*")
+            .eq("room_id", roomCode())
+            .eq("game_id", game.game_id)
+            .order("round_number");
+          const mode = game.mode === "threshold" ? "with threshold" : "without threshold";
+          blocks.push([
+            '<details class="game-result" open>',
+            "<summary>Game " + game.game_number + " | " + mode + " | " + game.rounds_count + " rounds | " + game.sender_name + " " + fmt(game.sender_total) + " | " + game.receiver_name + " " + fmt(game.receiver_total) + "</summary>",
+            '<div class="result-body">',
+            '<div class="final-grid active">',
+            '<div class="final-card"><span>' + game.sender_name + ' final payoff</span><strong>' + fmt(game.sender_total) + "</strong></div>",
+            '<div class="final-card"><span>' + game.receiver_name + ' final payoff</span><strong>' + fmt(game.receiver_total) + "</strong></div>",
+            "</div>",
+            '<div class="table-wrap"><table><thead><tr><th>Round</th><th>Budget</th><th>Invested</th><th>Project</th><th>Returned</th><th>Tax</th><th>Sender</th><th>Receiver</th></tr></thead><tbody>',
+            renderRows(gameRounds || []),
+            "</tbody></table></div>",
+            "</div>",
+            "</details>"
+          ].join(""));
+        }
+        els.previousGames.innerHTML = blocks.join("");
+      }
+
+      function render() {
+        updateRoleOptions();
+        const role = els.role.value;
+        const isHost = currentPlayerOwns("host");
+        const isSender = currentPlayerOwns("sender");
+        const isReceiver = currentPlayerOwns("receiver");
+        const selectedTaken = role && !currentRoleAvailable;
+
+        els.gameLabel.textContent = roomCode();
+        els.phaseLabel.textContent = state.phase === "complete" ? "Complete" : (state.phase === "menu" ? "Main menu" : state.phase.charAt(0).toUpperCase() + state.phase.slice(1) + "'s turn");
+        els.mode.value = state.mode;
+        els.modeLabel.textContent = state.mode === "threshold" ? "with threshold rule" : "without threshold";
+        els.taxRule.textContent = state.mode === "threshold" ? "Threshold tax: t = 0.50 max(0, y - r - 0.50y)." : "No threshold tax: t = 0.";
+        els.modeWrap.classList.toggle("hidden", !isHost);
+        els.start.classList.toggle("hidden", !isHost);
+        els.mainMenu.classList.toggle("hidden", !isHost);
+        els.setup.classList.toggle("player-view", !isHost);
+        els.mode.disabled = !isHost;
+        els.start.disabled = !isHost;
+        els.mainMenu.disabled = !isHost;
+
+        if (selectedTaken) {
+          els.privateInfo.textContent = "Role taken";
+        } else if (isSender && state.budget !== null && state.phase === "sender") {
+          els.privateInfo.textContent = roleName("sender") + " budget: " + fmt(state.budget);
+        } else if (isReceiver && state.project_value !== null && state.phase === "receiver") {
+          els.privateInfo.textContent = roleName("receiver") + " received: " + fmt(state.project_value);
+        } else if (state.phase === "complete") {
+          els.privateInfo.textContent = "Game complete";
+        } else {
+          els.privateInfo.textContent = "Private";
+        }
+
+        hideAction();
+        if (selectedTaken) {
+          els.actionRole.textContent = "Role unavailable";
+          els.actionTitle.textContent = "This role is already taken";
+          els.actionText.textContent = "Choose another available role, or ask the Host to send everyone back to the main menu.";
+        } else if (isSender && state.phase === "sender") {
+          els.actionRole.textContent = roleName("sender") + " private turn";
+          els.actionTitle.textContent = "Choose how much to send";
+          els.actionText.textContent = Number(state.budget) >= 1 ? "Your current budget is visible only to you." : "Your budget is below 1, so there is nothing left to send.";
+          setAction(Number(state.budget), "Amount sent x", "Choose any whole number from 1 to " + fmt(state.budget), Number(state.budget) >= 1 ? 1 : 0);
+          if (!localStorage.getItem(introKey("sender"))) showIntro("sender");
+        } else if (isReceiver && state.phase === "receiver") {
+          els.actionRole.textContent = roleName("receiver") + " private turn";
+          els.actionTitle.textContent = "Choose how much to return";
+          els.actionText.textContent = "You see the project fund you received.";
+          setAction(Number(state.project_value), "Amount returned r", "Project fund y: " + fmt(state.project_value), 0);
+          if (!localStorage.getItem(introKey("receiver"))) showIntro("receiver");
+        } else if (isHost) {
+          els.actionRole.textContent = roleName("host");
+          els.actionTitle.textContent = "Host view";
+          els.actionText.textContent = "Choose the treatment, start games, send everyone to the main menu, and review completed games.";
+        } else {
+          els.actionRole.textContent = "Waiting";
+          els.actionTitle.textContent = "Waiting for the game";
+          els.actionText.textContent = "Choose a room, enter a name, then select an available role.";
+        }
+
+        if (state.phase === "complete") {
+          els.finalText.textContent = "Game complete. Final payoffs are shown below, followed by the round-by-round record.";
+          els.senderFinal.previousElementSibling.textContent = roleName("sender") + " final payoff";
+          els.receiverFinal.previousElementSibling.textContent = roleName("receiver") + " final payoff";
+          els.senderFinal.textContent = fmt(state.sender_total);
+          els.receiverFinal.textContent = fmt(state.receiver_total);
+          els.finalGrid.classList.add("active");
+          els.historyWrap.classList.remove("hidden");
+          els.history.innerHTML = renderRows(rounds);
+        } else {
+          els.finalText.textContent = "Totals and round history appear only when the game ends.";
+          els.finalGrid.classList.remove("active");
+          els.historyWrap.classList.add("hidden");
+        }
+        renderPreviousGames();
+      }
+
+      els.start.addEventListener("click", startGame);
+      els.mainMenu.addEventListener("click", sendMainMenu);
+      els.introContinue.addEventListener("click", function() {
+        if (pendingIntroRole) localStorage.setItem(introKey(pendingIntroRole), "yes");
+        pendingIntroRole = null;
+        els.introModal.classList.remove("active");
+      });
+      els.role.addEventListener("change", loadRoom);
+      els.room.addEventListener("input", function() {
+        localStorage.setItem("sender_receiver_room", els.room.value);
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(loadRoom, 250);
+      });
+      els.username.addEventListener("input", function() {
+        localStorage.setItem("sender_receiver_username", els.username.value);
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(loadRoom, 250);
+      });
+      els.amount.addEventListener("input", function() {
+        els.amountValue.textContent = fmt(Number(els.amount.value));
+      });
+      els.submitAction.addEventListener("click", function() {
+        if (els.role.value === "sender") invest();
+        if (els.role.value === "receiver") returnAmount();
+      });
+
+      loadRoom();
+    </script>
+  </body>
+</html>
